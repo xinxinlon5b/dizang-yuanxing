@@ -57,6 +57,20 @@ textarea:focus-visible {
   outline-offset: 3px;
 }
 
+.site-stage {
+  width: 100%;
+  min-height: 100vh;
+  container-type: inline-size;
+  background: #d8d0bf;
+  transition: max-width 360ms ease, box-shadow 360ms ease;
+}
+
+.site-stage[data-display-layout="portrait"] {
+  max-width: 430px;
+  margin: 0 auto;
+  box-shadow: 0 0 80px rgba(31, 38, 33, 0.22);
+}
+
 .app-shell {
   min-height: 100vh;
   display: grid;
@@ -342,7 +356,40 @@ textarea:focus-visible {
 }
 
 .mobile-layout-switch {
-  display: none;
+  flex: 0 0 auto;
+  padding: 3px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--reader-background) 78%, transparent);
+  box-shadow: 0 7px 22px rgba(28, 44, 37, 0.08);
+}
+
+.mobile-layout-switch > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.mobile-layout-switch button {
+  min-width: 44px;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 9px;
+  color: var(--muted);
+  background: transparent;
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.mobile-layout-switch button.active {
+  color: #fff;
+  background: var(--jade);
+  box-shadow: 0 5px 12px color-mix(in srgb, var(--jade) 28%, transparent);
 }
 
 .local-pill,
@@ -6605,6 +6652,9 @@ input:checked + .switch::after {
     min-width: 0;
     overflow-x: hidden;
   }
+}
+
+@container (max-width: 860px) {
 
   .app-shell {
     display: block;
@@ -6985,7 +7035,7 @@ input:checked + .switch::after {
   }
 }
 
-@media (max-width: 860px) {
+@container (max-width: 860px) {
   .wheel-header-actions {
     flex-wrap: wrap;
     justify-content: flex-end;
@@ -7046,7 +7096,7 @@ input:checked + .switch::after {
   }
 }
 
-@media (max-width: 860px) {
+@container (max-width: 860px) {
   .app-shell[data-mobile-layout="landscape"] .sidebar {
     top: 0;
     right: auto;

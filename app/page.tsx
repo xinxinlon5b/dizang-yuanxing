@@ -278,7 +278,7 @@ export default function Home() {
   const [mixerOpen, setMixerOpen] = useState(true);
   const [theme, setTheme] = useState<ThemeKey>("daylight");
   const [mobileLayout, setMobileLayout] =
-    useState<MobileLayout>("portrait");
+    useState<MobileLayout>("landscape");
   const [statue, setStatue] = useState<StatueKey>("monk");
   const [viewPreset, setViewPreset] = useState<ViewPreset>("full");
   const [viewAngle, setViewAngle] = useState<ViewAngle>("front");
@@ -375,6 +375,8 @@ export default function Home() {
       const storedLayout = window.localStorage.getItem("dizang-mobile-layout");
       if (storedLayout === "portrait" || storedLayout === "landscape") {
         setMobileLayout(storedLayout);
+      } else {
+        setMobileLayout(window.innerWidth <= 860 ? "portrait" : "landscape");
       }
       const storedVoice = window.localStorage.getItem(
         "dizang-reading-voice",
@@ -948,17 +950,18 @@ export default function Home() {
   };
 
   return (
-    <main
-      className="app-shell"
-      data-theme={theme}
-      data-mobile-layout={mobileLayout}
-      style={
-        {
-          "--completion-image": `url("${assetPath("/images/completion-blessing-v2.png")}")`,
-          "--divination-image": `url("${assetPath("/images/divination-chamber.webp")}")`,
-        } as CSSProperties
-      }
-    >
+    <div className="site-stage" data-display-layout={mobileLayout}>
+      <main
+        className="app-shell"
+        data-theme={theme}
+        data-mobile-layout={mobileLayout}
+        style={
+          {
+            "--completion-image": `url("${assetPath("/images/completion-blessing-v2.png")}")`,
+            "--divination-image": `url("${assetPath("/images/divination-chamber.webp")}")`,
+          } as CSSProperties
+        }
+      >
       <aside className="sidebar">
         <div className="brand">
           <span className="brand-seal">愿</span>
@@ -1020,8 +1023,8 @@ export default function Home() {
             <span className="local-pill">仅保存在此设备</span>
             <span className="date-chip">{todayLabel}</span>
           </div>
-          <div className="mobile-layout-switch" aria-label="手机显示方向">
-            <span>手机排版</span>
+          <div className="mobile-layout-switch" aria-label="页面横竖版切换">
+            <span>页面版式</span>
             <button
               type="button"
               className={mobileLayout === "portrait" ? "active" : ""}
@@ -2145,6 +2148,7 @@ export default function Home() {
           </form>
         </div>
       )}
-    </main>
+      </main>
+    </div>
   );
 }
