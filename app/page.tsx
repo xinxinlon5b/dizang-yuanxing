@@ -19,6 +19,7 @@ import tenWheelsData from "./data/ten-wheels.json";
 
 type SutraKey = "vows" | "ten-wheels" | "divination";
 type ReaderMode = "recite" | "study";
+type PlaybackMode = "voice" | "scroll";
 type AppSection =
   | "today"
   | "scripture"
@@ -268,14 +269,16 @@ export default function Home() {
   const [selectedPassage, setSelectedPassage] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
-  const [scriptureLoop, setScriptureLoop] = useState(false);
+  const scriptureLoop = false;
   const [voiceVolume, setVoiceVolume] = useState(0.82);
   const [rate, setRate] = useState(1);
   const [voice, setVoice] = useState<VoiceKey>("xiaoxiao");
   const [sound, setSound] = useState<SoundKey>("muyu");
   const [soundVolume, setSoundVolume] = useState(0.34);
   const [soundLoop, setSoundLoop] = useState(true);
-  const [mixerOpen, setMixerOpen] = useState(true);
+  const [mixerOpen, setMixerOpen] = useState(false);
+  const [playbackMode, setPlaybackMode] =
+    useState<PlaybackMode>("scroll");
   const [theme, setTheme] = useState<ThemeKey>("daylight");
   const [mobileLayout, setMobileLayout] =
     useState<MobileLayout>("landscape");
@@ -296,10 +299,14 @@ export default function Home() {
 
   const activePassageRef = useRef(0);
   const passageRefs = useRef<Array<HTMLElement | null>>([]);
+  const scriptureScrollRef = useRef<HTMLDivElement | null>(null);
   const narrationRef = useRef<HTMLAudioElement | null>(null);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const ambientRef = useRef<HTMLAudioElement | null>(null);
   const soundTimerRef = useRef<number | null>(null);
+  const scrollAnimationRef = useRef<number | null>(null);
+  const scrollLastTimeRef = useRef<number | null>(null);
+  const playbackRateRef = useRef(rate);
   const longPressRef = useRef<number | null>(null);
   const offeringAudioRef = useRef<AudioContext | null>(null);
   const [statueViewerReady, setStatueViewerReady] = useState(false);
@@ -389,6 +396,23 @@ export default function Home() {
       ) as ReaderMode | null;
       if (storedMode === "recite" || storedMode === "study") {
         setReaderMode(storedMode);
+      }
+      const storedPlaybackMode = window.localStorage.getItem(
+        "dizang-playback-mode",
+      );
+      if (storedPlaybackMode === "voice" || storedPlaybackMode === "scroll") {
+        setPlaybackMode(storedPlaybackMode);
+      }
+      const storedPinyin = window.localStorage.getItem("dizang-show-pinyin");
+      if (storedPinyin === "true" || storedPinyin === "false") {
+        setShowPinyin(storedPinyin === "true");
+      }
+      const storedPlaybackRate = Number(
+        window.localStorage.getItem("dizang-playback-rate"),
+      );
+      if ([0.8, 1, 1.2].includes(storedPlaybackRate)) {
+        setRate(storedPlaybackRate);
+        playbackRateRef.current = storedPlaybackRate;
       }
       const storedSutra = window.localStorage.getItem(
         "dizang-reading-sutra",
@@ -607,6 +631,57 @@ export default function Home() {
     });
   }, []);
 
+  const cancelAutoScroll = useCallback(() => {
+    if (scrollAnimationRef.current !== null) {
+      window.cancelAnimationFrame(scrollAnimationRef.current);
+      scrollAnimationRef.current = null;
+    }
+    scrollLastTimeRef.current = null;
+  }, []);
+
+  const startAutoScroll = useCallback(() => {
+    const scroller = scriptureScrollRef.current;
+    if (!scroller) return;
+    cancelAutoScroll();
+    narrationRef.current?.pause();
+    narrationRef.current = null;
+    window.speechSynthesis.cancel();
+    utteranceRef.current = null;
+    stopAmbient();
+
+    if (scroller.scrollTop >= scroller.scrollHeight - scroller.clientHeight - 4) {
+      scroller.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    setIsPlaying(true);
+    setIsPaused(false);
+    const step = (timestamp: number) => {
+      const previous = scrollLastTimeRef.current ?? timestamp;
+      const elapsed = Math.min(48, timestamp - previous);
+      scrollLastTimeRef.current = timestamp;
+      const currentRate = playbackRateRef.current;
+      const pixelsPerSecond =
+        currentRate <= 0.8 ? 14 : currentRate >= 1.2 ? 34 : 22;
+      scroller.scrollTop += (pixelsPerSecond * elapsed) / 1000;
+
+      const reachedEnd =
+        scroller.scrollTop >= scroller.scrollHeight - scroller.clientHeight - 2;
+      if (reachedEnd) {
+        if (scriptureLoop) {
+          scroller.scrollTo({ top: 0, behavior: "smooth" });
+          scrollLastTimeRef.current = null;
+        } else {
+          scrollAnimationRef.current = null;
+          setIsPlaying(false);
+          setIsPaused(false);
+          return;
+        }
+      }
+      scrollAnimationRef.current = window.requestAnimationFrame(step);
+    };
+    scrollAnimationRef.current = window.requestAnimationFrame(step);
+  }, [cancelAutoScroll, scriptureLoop, stopAmbient]);
+
   const speakFrom = useCallback(
     (index: number) => {
       narrationRef.current?.pause();
@@ -697,6 +772,15 @@ export default function Home() {
   );
 
   const togglePlayback = () => {
+    if (playbackMode === "scroll") {
+      if (!isPlaying || isPaused) {
+        startAutoScroll();
+      } else {
+        cancelAutoScroll();
+        setIsPaused(true);
+      }
+      return;
+    }
     if (!isPlaying) {
       speakFrom(activePassageRef.current);
       return;
@@ -721,6 +805,7 @@ export default function Home() {
   };
 
   const stopPlayback = useCallback(() => {
+    cancelAutoScroll();
     if (narrationRef.current) {
       narrationRef.current.pause();
       narrationRef.current.currentTime = 0;
@@ -731,7 +816,24 @@ export default function Home() {
     setIsPlaying(false);
     setIsPaused(false);
     stopAmbient();
-  }, [stopAmbient]);
+  }, [cancelAutoScroll, stopAmbient]);
+
+  const selectPlaybackMode = (nextMode: PlaybackMode) => {
+    stopPlayback();
+    setPlaybackMode(nextMode);
+    window.localStorage.setItem("dizang-playback-mode", nextMode);
+  };
+
+  const selectPlaybackRate = (nextRate: number) => {
+    playbackRateRef.current = nextRate;
+    setRate(nextRate);
+    window.localStorage.setItem("dizang-playback-rate", String(nextRate));
+  };
+
+  const selectPinyinVersion = (nextValue: boolean) => {
+    setShowPinyin(nextValue);
+    window.localStorage.setItem("dizang-show-pinyin", String(nextValue));
+  };
 
   const selectVoice = (nextVoice: VoiceKey) => {
     stopPlayback();
@@ -888,6 +990,9 @@ export default function Home() {
 
   useEffect(() => {
     return () => {
+      if (scrollAnimationRef.current !== null) {
+        window.cancelAnimationFrame(scrollAnimationRef.current);
+      }
       narrationRef.current?.pause();
       window.speechSynthesis.cancel();
       stopAmbient();
@@ -898,6 +1003,7 @@ export default function Home() {
   }, [stopAmbient]);
 
   useEffect(() => {
+    playbackRateRef.current = rate;
     if (narrationRef.current) {
       narrationRef.current.volume = voiceVolume;
       narrationRef.current.playbackRate = rate;
@@ -905,9 +1011,9 @@ export default function Home() {
   }, [rate, voiceVolume]);
 
   useEffect(() => {
-    if (isPlaying && !isPaused) startAmbient();
+    if (playbackMode === "voice" && isPlaying && !isPaused) startAmbient();
     return stopAmbient;
-  }, [isPaused, isPlaying, sound, soundLoop, soundVolume, startAmbient, stopAmbient]);
+  }, [isPaused, isPlaying, playbackMode, sound, soundLoop, soundVolume, startAmbient, stopAmbient]);
 
   const openAnnotation = (index: number) => setSelectedPassage(index);
 
@@ -1166,28 +1272,42 @@ export default function Home() {
                       ))}
                     </select>
                 </label>
-                <label className="switch-row">
-                  <input
-                    type="checkbox"
-                    checked={showPinyin}
-                    onChange={(event) => setShowPinyin(event.target.checked)}
-                  />
-                  <span className="switch" />
-                  显示拼音
-                </label>
+                <div className="pinyin-choice" aria-label="经文拼音版本">
+                  <span>经文版本</span>
+                  <button
+                    type="button"
+                    className={showPinyin ? "active" : ""}
+                    onClick={() => selectPinyinVersion(true)}
+                    aria-pressed={showPinyin}
+                  >
+                    有拼音
+                  </button>
+                  <button
+                    type="button"
+                    className={!showPinyin ? "active" : ""}
+                    onClick={() => selectPinyinVersion(false)}
+                    aria-pressed={!showPinyin}
+                  >
+                    无拼音
+                  </button>
+                </div>
                 <button
-                  className="round-button"
+                  className="reader-settings-button"
                   type="button"
-                  aria-label="阅读设置"
+                  aria-label="打开音效设置"
                   onClick={() => setMixerOpen((value) => !value)}
                 >
-                  调
+                  音效
                 </button>
               </div>
             </header>
 
             {readerMode === "recite" ? (
-              <div className="scripture-scroll" aria-live="polite">
+              <div
+                className="scripture-scroll"
+                aria-live="polite"
+                ref={scriptureScrollRef}
+              >
                 <div className="recitation-altar-strip">
                   <div className="reader-sacred-image" aria-hidden="true">
                     <iframe
@@ -1409,65 +1529,82 @@ export default function Home() {
 
             {readerMode === "recite" ? (
               <footer className="playback-dock">
-              <div className="playback-main">
-                <button
-                  type="button"
-                  className="stop-button"
-                  onClick={stopPlayback}
-                  aria-label="停止朗读"
-                >
-                  ■
-                </button>
-                <button
-                  type="button"
-                  className="play-button"
-                  onClick={togglePlayback}
-                  aria-label={isPlaying && !isPaused ? "暂停朗读" : "开始朗读"}
-                  title={isLocalNeuralSample ? "播放本地神经语音" : "播放自然合成语音"}
-                >
-                  {isPlaying && !isPaused ? "Ⅱ" : "▶"}
-                </button>
-                <div className="now-playing">
-                  <span>
-                    {isPlaying
-                      ? isPaused
-                        ? "已暂停"
-                        : "正在诵读"
-                      : "准备就绪"}
-                  </span>
-                  <strong>
-                    第 {activePassage + 1} 段 ·{" "}
-                    {voice === "xiaoxiao" ? "温和女声" : "沉稳男声"} ·{" "}
-                    {isLocalNeuralSample ? "神经语音" : "自然合成"}
-                  </strong>
+                <div className="simple-playback-choice" aria-label="播放方式">
+                  <span>播放方式</span>
+                  <button
+                    type="button"
+                    className={playbackMode === "scroll" ? "active" : ""}
+                    onClick={() => selectPlaybackMode("scroll")}
+                    aria-pressed={playbackMode === "scroll"}
+                  >
+                    静音滚动
+                    <small>自己跟读</small>
+                  </button>
+                  <button
+                    type="button"
+                    className={playbackMode === "voice" ? "active" : ""}
+                    onClick={() => selectPlaybackMode("voice")}
+                    aria-pressed={playbackMode === "voice"}
+                  >
+                    声音朗读
+                    <small>跟随聆听</small>
+                  </button>
                 </div>
-              </div>
 
-              <div className="progress-track" aria-hidden="true">
-                <span
-                  style={{
-                    width: `${((activePassage + 1) / currentPassages.length) * 100}%`,
-                  }}
-                />
-              </div>
+                <div className="playback-main">
+                  <button
+                    type="button"
+                    className="stop-button"
+                    onClick={stopPlayback}
+                    aria-label="停止播放"
+                  >
+                    ■
+                  </button>
+                  <button
+                    type="button"
+                    className="play-button"
+                    onClick={togglePlayback}
+                    aria-label={isPlaying && !isPaused ? "暂停" : "开始"}
+                  >
+                    {isPlaying && !isPaused ? "Ⅱ" : "▶"}
+                  </button>
+                  <div className="now-playing">
+                    <span>
+                      {isPlaying
+                        ? isPaused
+                          ? "已暂停"
+                          : playbackMode === "scroll"
+                            ? "正在自动滚动"
+                            : "正在声音朗读"
+                        : "点击播放开始"}
+                    </span>
+                    <strong>
+                      {playbackMode === "scroll"
+                        ? "无声音，页面会平滑向下"
+                        : `${voice === "xiaoxiao" ? "温和女声" : "沉稳男声"} · ${isLocalNeuralSample ? "神经语音" : "自然合成"}`}
+                    </strong>
+                  </div>
+                </div>
 
-              <div className="dock-actions">
-                <label className="mini-toggle">
-                  <input
-                    type="checkbox"
-                    checked={scriptureLoop}
-                    onChange={(event) => setScriptureLoop(event.target.checked)}
-                  />
-                  <span>↻</span> 经文循环
-                </label>
-                <button
-                  type="button"
-                  className={mixerOpen ? "mixer-toggle active" : "mixer-toggle"}
-                  onClick={() => setMixerOpen((value) => !value)}
-                >
-                  音境设置
-                </button>
-              </div>
+                <div className="simple-speed-choice" aria-label="播放速度">
+                  <span>速度</span>
+                  {[
+                    { value: 0.8, label: "慢" },
+                    { value: 1, label: "标准" },
+                    { value: 1.2, label: "快" },
+                  ].map(({ value, label }) => (
+                    <button
+                      type="button"
+                      key={String(value)}
+                      className={rate === value ? "active" : ""}
+                      onClick={() => selectPlaybackRate(value)}
+                      aria-pressed={rate === value}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
               </footer>
             ) : (
               <footer className="study-dock">
@@ -1542,22 +1679,6 @@ export default function Home() {
                   value={voiceVolume}
                   onChange={(event) => setVoiceVolume(Number(event.target.value))}
                   aria-label="朗读音量"
-                />
-              </div>
-
-              <div className="control-group">
-                <div className="control-label">
-                  <span>朗读速度</span>
-                  <strong>{rate.toFixed(2)}×</strong>
-                </div>
-                <input
-                  type="range"
-                  min="0.8"
-                  max="1.2"
-                  step="0.01"
-                  value={rate}
-                  onChange={(event) => setRate(Number(event.target.value))}
-                  aria-label="朗读速度"
                 />
               </div>
 
