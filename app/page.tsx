@@ -255,6 +255,22 @@ const navItems: Array<{
   { key: "dedication", label: "回向", mark: "回", section: "dedication" },
 ];
 
+const openingRitual = [
+  { title: "忏悔发愿", text: "往昔所造诸恶业，皆由无始贪嗔痴；从身语意之所生，一切我今皆忏悔。", repeat: "三遍" },
+  { title: "恭请护持", text: "恭请南无大慈大悲地藏王菩萨慈悲护持。", repeat: "三遍" },
+  { title: "称念本师", text: "南无本师释迦牟尼佛。", repeat: "三遍" },
+  { title: "开经偈", text: "无上甚深微妙法，百千万劫难遭遇；我今见闻得受持，愿解如来真实义。" },
+];
+
+const closingRitual = [
+  { title: "称念圣号", text: "南无大愿地藏王菩萨摩诃萨。", repeat: "三遍" },
+  { title: "补阙真言", text: "南谟喝啰怛那，哆啰夜耶。佉啰佉啰。俱住俱住。摩啰摩啰。虎啰，吽。贺贺，苏怛拏，吽。泼抹拏，娑婆诃。", repeat: "三遍" },
+  { title: "补阙圆满真言", text: "唵。呼嚧呼嚧。社曳穆契。娑诃。", repeat: "三遍" },
+  { title: "地藏赞", text: "地藏菩萨妙难伦，化现金容处处分；三途六道闻妙法，四生十类蒙慈恩。明珠照彻天堂路，金锡振开地狱门；累劫亲姻蒙接引，九莲台畔礼慈尊。" },
+  { title: "三皈依", text: "自皈依佛，当愿众生，体解大道，发无上心。自皈依法，当愿众生，深入经藏，智慧如海。自皈依僧，当愿众生，统理大众，一切无碍。和南圣众。" },
+  { title: "普皆回向", text: "诵经功德殊胜行，无边胜福皆回向；普愿沉溺诸众生，速往无量光佛刹。十方三世一切佛，一切菩萨摩诃萨，摩诃般若波罗蜜。" },
+];
+
 export default function Home() {
   const [name, setName] = useState("善友");
   const [nameDraft, setNameDraft] = useState("善友");
@@ -306,6 +322,7 @@ export default function Home() {
   const soundTimerRef = useRef<number | null>(null);
   const scrollAnimationRef = useRef<number | null>(null);
   const scrollLastTimeRef = useRef<number | null>(null);
+  const scrollPositionRef = useRef(0);
   const playbackRateRef = useRef(rate);
   const longPressRef = useRef<number | null>(null);
   const offeringAudioRef = useRef<AudioContext | null>(null);
@@ -650,8 +667,9 @@ export default function Home() {
     stopAmbient();
 
     if (scroller.scrollTop >= scroller.scrollHeight - scroller.clientHeight - 4) {
-      scroller.scrollTo({ top: 0, behavior: "smooth" });
+      scroller.scrollTo({ top: 0, behavior: "auto" });
     }
+    scrollPositionRef.current = scroller.scrollTop;
 
     setIsPlaying(true);
     setIsPaused(false);
@@ -662,13 +680,16 @@ export default function Home() {
       const currentRate = playbackRateRef.current;
       const pixelsPerSecond =
         currentRate <= 0.8 ? 14 : currentRate >= 1.2 ? 34 : 22;
-      scroller.scrollTop += (pixelsPerSecond * elapsed) / 1000;
+      scrollPositionRef.current += (pixelsPerSecond * elapsed) / 1000;
+      scroller.scrollTop = scrollPositionRef.current;
 
       const reachedEnd =
-        scroller.scrollTop >= scroller.scrollHeight - scroller.clientHeight - 2;
+        scrollPositionRef.current >=
+        scroller.scrollHeight - scroller.clientHeight - 2;
       if (reachedEnd) {
         if (scriptureLoop) {
-          scroller.scrollTo({ top: 0, behavior: "smooth" });
+          scroller.scrollTo({ top: 0, behavior: "auto" });
+          scrollPositionRef.current = 0;
           scrollLastTimeRef.current = null;
         } else {
           scrollAnimationRef.current = null;
@@ -1304,7 +1325,11 @@ export default function Home() {
 
             {readerMode === "recite" ? (
               <div
-                className="scripture-scroll"
+                className={`scripture-scroll${
+                  playbackMode === "scroll" && isPlaying && !isPaused
+                    ? " auto-scrolling"
+                    : ""
+                }`}
                 aria-live="polite"
                 ref={scriptureScrollRef}
               >
@@ -1363,9 +1388,30 @@ export default function Home() {
                     返回供养
                   </button>
                 </div>
+                {activeChapterId === activeChapters[0]?.id && (
+                <section className="recitation-ritual ritual-opening">
+                  <header>
+                    <span>经前仪轨</span>
+                    <h3>摄心 · 忏悔 · 恭请</h3>
+                    <p>依读诵次第完成后，再进入《{activeBook.title}》正文。</p>
+                  </header>
+                  <div className="ritual-steps">
+                    {openingRitual.map((item, index) => (
+                      <article className="ritual-step" key={item.title}>
+                        <small>{String(index + 1).padStart(2, "0")}</small>
+                        <div>
+                          <strong>{item.title}</strong>
+                          <p>{item.text}</p>
+                        </div>
+                        {item.repeat && <em>{item.repeat}</em>}
+                      </article>
+                    ))}
+                  </div>
+                </section>
+                )}
                 <div className="reading-intro">
-                  <span>开经偈</span>
-                  <p>无上甚深微妙法 · 百千万劫难遭遇</p>
+                  <span>正式读诵</span>
+                  <p>《{activeBook.title}》· {activeChapter.label}</p>
                 </div>
                 {currentPassages.map((passage, index) => (
                   <section
@@ -1402,6 +1448,37 @@ export default function Home() {
                     </span>
                   </section>
                 ))}
+                {activeChapterId === activeChapters.at(-1)?.id && (
+                <section className="recitation-ritual ritual-closing">
+                  <header>
+                    <span>经后仪轨</span>
+                    <h3>补阙 · 赞礼 · 回向</h3>
+                    <p>全经读诵圆满后依次完成；也可前往“回向”填写专属回向文。</p>
+                  </header>
+                  <div className="ritual-steps">
+                    {closingRitual.map((item, index) => (
+                      <article className="ritual-step" key={item.title}>
+                        <small>{String(index + 1).padStart(2, "0")}</small>
+                        <div>
+                          <strong>{item.title}</strong>
+                          <p>{item.text}</p>
+                        </div>
+                        {item.repeat && <em>{item.repeat}</em>}
+                      </article>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    className="ritual-dedication-button"
+                    onClick={() => {
+                      stopPlayback();
+                      setActiveSection("dedication");
+                    }}
+                  >
+                    写我的专属回向文
+                  </button>
+                </section>
+                )}
                 <p className="interaction-hint">
                   点击或长按任一段，查看该段讲解的录入状态。
                 </p>

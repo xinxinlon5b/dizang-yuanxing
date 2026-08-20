@@ -2137,6 +2137,10 @@ input:checked + .switch::after {
   scrollbar-gutter: stable;
 }
 
+.scripture-scroll.auto-scrolling {
+  scroll-behavior: auto;
+}
+
 .scripture-scroll::-webkit-scrollbar {
   width: 5px;
 }
@@ -2144,6 +2148,115 @@ input:checked + .switch::after {
 .scripture-scroll::-webkit-scrollbar-thumb {
   border-radius: 999px;
   background: rgba(23, 76, 58, 0.12);
+}
+
+.recitation-ritual {
+  position: relative;
+  max-width: 760px;
+  margin: 24px auto 34px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--gold) 28%, var(--line));
+  border-radius: 22px;
+  background:
+    radial-gradient(circle at 88% 8%, color-mix(in srgb, var(--gold) 11%, transparent), transparent 28%),
+    color-mix(in srgb, var(--panel-background) 82%, var(--reader-background));
+  box-shadow: 0 18px 55px rgba(38, 29, 16, 0.06);
+}
+
+.recitation-ritual > header {
+  padding: 25px 28px 20px;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+}
+
+.recitation-ritual > header span {
+  color: var(--gold);
+  font-size: 9px;
+  letter-spacing: 0.32em;
+}
+
+.recitation-ritual > header h3 {
+  margin: 7px 0 5px;
+  color: var(--jade);
+  font-family: "Songti SC", "STSong", serif;
+  font-size: clamp(18px, 2.1vw, 25px);
+  font-weight: 500;
+  letter-spacing: 0.12em;
+}
+
+.recitation-ritual > header p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.7;
+}
+
+.ritual-steps {
+  padding: 8px 24px 14px;
+}
+
+.ritual-step {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: start;
+  padding: 18px 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.ritual-step:last-child {
+  border-bottom: 0;
+}
+
+.ritual-step small {
+  padding-top: 3px;
+  color: var(--gold);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9px;
+}
+
+.ritual-step strong {
+  display: block;
+  margin-bottom: 7px;
+  color: var(--jade);
+  font-family: "Songti SC", "STSong", serif;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.ritual-step p {
+  margin: 0;
+  color: var(--ink);
+  font-family: "Songti SC", "STSong", serif;
+  font-size: clamp(14px, 1.55vw, 17px);
+  line-height: 1.95;
+}
+
+.ritual-step em {
+  padding: 5px 8px;
+  border: 1px solid color-mix(in srgb, var(--gold) 32%, var(--line));
+  border-radius: 999px;
+  color: var(--gold);
+  font-size: 9px;
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.ritual-closing {
+  margin-top: 42px;
+}
+
+.ritual-dedication-button {
+  display: block;
+  margin: 4px auto 24px;
+  padding: 10px 18px;
+  border: 1px solid color-mix(in srgb, var(--gold) 42%, var(--line));
+  border-radius: 999px;
+  color: var(--jade);
+  background: color-mix(in srgb, var(--gold) 9%, transparent);
+  font-family: "Songti SC", "STSong", serif;
+  cursor: pointer;
 }
 
 .reading-intro {
