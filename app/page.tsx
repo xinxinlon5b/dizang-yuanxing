@@ -27,7 +27,7 @@ type AppSection =
   | "divination"
   | "practice"
   | "dedication";
-type StatueKey = "monk" | "temple";
+type StatueKey = "monk";
 type ViewPreset = "full" | "medium" | "close";
 type ViewAngle = "left" | "front" | "right";
 type LightScene = "cloud-gold" | "dawn" | "deep";
@@ -137,16 +137,6 @@ const statueOptions: Array<{
     sourceUrl:
       "https://sketchfab.com/3d-models/ksitigarbha-bodhisattva-statue-86ac52263ea74a16ac2bf8900dcd8456",
     license: "CC BY",
-  },
-  {
-    key: "temple",
-    label: "九华山地藏圣像",
-    detail: "青铜金身 · 锡杖 · 莲台",
-    modelId: "1cb72f4cb4494b6fa9625c551566773e",
-    credit: "arshad irfan / Sketchfab",
-    sourceUrl:
-      "https://sketchfab.com/3d-models/bronze-statue-of-dizang-1cb72f4cb4494b6fa9625c551566773e",
-    license: "九华山露天地藏菩萨青铜圣像三维模型",
   },
 ];
 
@@ -324,6 +314,7 @@ export default function Home() {
   const scrollAnimationRef = useRef<number | null>(null);
   const scrollLastTimeRef = useRef<number | null>(null);
   const scrollPositionRef = useRef(0);
+  const isTouchScrollingRef = useRef(false);
   const playbackRateRef = useRef(rate);
   const longPressRef = useRef<number | null>(null);
   const offeringAudioRef = useRef<AudioContext | null>(null);
@@ -430,7 +421,7 @@ export default function Home() {
       const storedPlaybackRate = Number(
         window.localStorage.getItem("dizang-playback-rate"),
       );
-      if ([0.8, 1, 1.2].includes(storedPlaybackRate)) {
+      if ([0.8, 1, 1.2, 1.5].includes(storedPlaybackRate)) {
         setRate(storedPlaybackRate);
         playbackRateRef.current = storedPlaybackRate;
       }
@@ -689,9 +680,20 @@ export default function Home() {
       const previous = scrollLastTimeRef.current ?? timestamp;
       const elapsed = Math.min(48, timestamp - previous);
       scrollLastTimeRef.current = timestamp;
+      if (isTouchScrollingRef.current) {
+        scrollPositionRef.current = scroller.scrollTop;
+        scrollAnimationRef.current = window.requestAnimationFrame(step);
+        return;
+      }
       const currentRate = playbackRateRef.current;
       const pixelsPerSecond =
-        currentRate <= 0.8 ? 14 : currentRate >= 1.2 ? 34 : 22;
+        currentRate <= 0.8
+          ? 14
+          : currentRate >= 1.5
+            ? 50
+            : currentRate >= 1.2
+              ? 34
+              : 22;
       scrollPositionRef.current += (pixelsPerSecond * elapsed) / 1000;
       const wholePixels = Math.floor(scrollPositionRef.current);
       const subPixelOffset = scrollPositionRef.current - wholePixels;
@@ -1361,6 +1363,21 @@ export default function Home() {
                 }`}
                 aria-live="polite"
                 ref={scriptureScrollRef}
+                onScroll={(event) => {
+                  scrollPositionRef.current = event.currentTarget.scrollTop;
+                }}
+                onTouchStart={() => {
+                  isTouchScrollingRef.current = true;
+                }}
+                onTouchEnd={(event) => {
+                  scrollPositionRef.current = event.currentTarget.scrollTop;
+                  scrollLastTimeRef.current = null;
+                  isTouchScrollingRef.current = false;
+                }}
+                onTouchCancel={() => {
+                  scrollLastTimeRef.current = null;
+                  isTouchScrollingRef.current = false;
+                }}
               >
                 <div className="recitation-altar-strip">
                   <div className="reader-sacred-image" aria-hidden="true">
@@ -1703,6 +1720,7 @@ export default function Home() {
                     { value: 0.8, label: "慢" },
                     { value: 1, label: "标准" },
                     { value: 1.2, label: "快" },
+                    { value: 1.5, label: "更快" },
                   ].map(({ value, label }) => (
                     <button
                       type="button"
