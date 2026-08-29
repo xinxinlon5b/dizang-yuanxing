@@ -140,13 +140,13 @@ const statueOptions: Array<{
   },
   {
     key: "temple",
-    label: "地藏菩萨相",
-    detail: "宝冠 · 金身 · 锡杖宝物",
-    modelId: "86f1f3f4ee7e49c6b31b3b7651463a8a",
-    credit: "i5cnsltc / Sketchfab",
+    label: "九华山地藏圣像",
+    detail: "青铜金身 · 锡杖 · 莲台",
+    modelId: "1cb72f4cb4494b6fa9625c551566773e",
+    credit: "arshad irfan / Sketchfab",
     sourceUrl:
-      "https://sketchfab.com/3d-models/padmasambhava-statue-86f1f3f4ee7e49c6b31b3b7651463a8a",
-    license: "彩色交互式三维模型",
+      "https://sketchfab.com/3d-models/bronze-statue-of-dizang-1cb72f4cb4494b6fa9625c551566773e",
+    license: "九华山露天地藏菩萨青铜圣像三维模型",
   },
 ];
 
@@ -316,6 +316,7 @@ export default function Home() {
   const activePassageRef = useRef(0);
   const passageRefs = useRef<Array<HTMLElement | null>>([]);
   const scriptureScrollRef = useRef<HTMLDivElement | null>(null);
+  const scriptureContentRef = useRef<HTMLDivElement | null>(null);
   const narrationRef = useRef<HTMLAudioElement | null>(null);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const ambientRef = useRef<HTMLAudioElement | null>(null);
@@ -333,6 +334,8 @@ export default function Home() {
     [activeSutra],
   );
   const activeChapters = sutraChapters[activeSutra];
+  const isImmersiveReading =
+    readerMode === "recite" && isPlaying && !isPaused;
   const activeChapter = useMemo(
     () =>
       activeChapters.find((chapter) => chapter.id === activeChapterId) ??
@@ -649,11 +652,20 @@ export default function Home() {
   }, []);
 
   const cancelAutoScroll = useCallback(() => {
+    const wasAutoScrolling = scrollAnimationRef.current !== null;
     if (scrollAnimationRef.current !== null) {
       window.cancelAnimationFrame(scrollAnimationRef.current);
       scrollAnimationRef.current = null;
     }
     scrollLastTimeRef.current = null;
+    const scroller = scriptureScrollRef.current;
+    const content = scriptureContentRef.current;
+    if (wasAutoScrolling && scroller) {
+      scroller.scrollTop = Math.round(scrollPositionRef.current);
+    }
+    if (content) {
+      content.style.transform = "";
+    }
   }, []);
 
   const startAutoScroll = useCallback(() => {
@@ -681,7 +693,12 @@ export default function Home() {
       const pixelsPerSecond =
         currentRate <= 0.8 ? 14 : currentRate >= 1.2 ? 34 : 22;
       scrollPositionRef.current += (pixelsPerSecond * elapsed) / 1000;
-      scroller.scrollTop = scrollPositionRef.current;
+      const wholePixels = Math.floor(scrollPositionRef.current);
+      const subPixelOffset = scrollPositionRef.current - wholePixels;
+      scroller.scrollTop = wholePixels;
+      if (scriptureContentRef.current) {
+        scriptureContentRef.current.style.transform = `translate3d(0, ${-subPixelOffset}px, 0)`;
+      }
 
       const reachedEnd =
         scrollPositionRef.current >=
@@ -1173,11 +1190,9 @@ export default function Home() {
 
         {activeSection === "scripture" ? (
           <section
-            className={
-              mixerOpen && readerMode === "recite"
-                ? "reader-layout"
-                : "reader-layout wide-reader"
-            }
+            className={`reader-layout${
+              mixerOpen && readerMode === "recite" ? "" : " wide-reader"
+            }${isImmersiveReading ? " immersive-reading" : ""}`}
           >
           <aside className="library-panel">
             <div className="panel-heading">
@@ -1276,6 +1291,20 @@ export default function Home() {
                     原文＋讲解
                   </button>
                 </div>
+                <nav className="reader-sutra-tabs" aria-label="选择地藏三经">
+                  {sutras.map((sutra) => (
+                    <button
+                      type="button"
+                      key={sutra.key}
+                      className={activeSutra === sutra.key ? "active" : ""}
+                      onClick={() => selectSutra(sutra.key)}
+                      aria-pressed={activeSutra === sutra.key}
+                    >
+                      <strong>{sutra.shortTitle}</strong>
+                      <small>{sutra.structure} · 原文与讲解</small>
+                    </button>
+                  ))}
+                </nav>
               </div>
               <div className="reader-actions">
                 <label className="mobile-chapter-select">
@@ -1315,10 +1344,10 @@ export default function Home() {
                 <button
                   className="reader-settings-button"
                   type="button"
-                  aria-label="打开音效设置"
+                  aria-label="打开声音设置"
                   onClick={() => setMixerOpen((value) => !value)}
                 >
-                  音效
+                  声音设置
                 </button>
               </div>
             </header>
@@ -1388,6 +1417,10 @@ export default function Home() {
                     返回供养
                   </button>
                 </div>
+                <div
+                  className="scripture-scroll-content"
+                  ref={scriptureContentRef}
+                >
                 {activeChapterId === activeChapters[0]?.id && (
                 <section className="recitation-ritual ritual-opening">
                   <header>
@@ -1482,6 +1515,7 @@ export default function Home() {
                 <p className="interaction-hint">
                   点击或长按任一段，查看该段讲解的录入状态。
                 </p>
+                </div>
               </div>
             ) : (
               <div className="study-scroll" aria-live="polite">
@@ -1707,11 +1741,11 @@ export default function Home() {
               <div className="mixer-heading">
                 <div>
                   <span>沉浸诵经</span>
-                  <h3>声音与节奏</h3>
+                  <h3>诵经声境</h3>
                 </div>
                 <button
                   type="button"
-                  aria-label="关闭音境设置"
+                  aria-label="关闭声音设置"
                   onClick={() => setMixerOpen(false)}
                 >
                   ×
@@ -1761,7 +1795,7 @@ export default function Home() {
 
               <div className="sound-section">
                 <div className="control-label">
-                  <span>诵经伴音</span>
+                  <span>节拍伴诵</span>
                   <button
                     type="button"
                     onClick={() => strikeSound(sound)}

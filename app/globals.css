@@ -438,6 +438,75 @@ textarea:focus-visible {
   grid-template-columns: 258px minmax(460px, 1fr);
 }
 
+.reader-layout.immersive-reading {
+  position: fixed;
+  z-index: 80;
+  inset: 0;
+  width: 100vw;
+  height: 100svh;
+  min-height: 0;
+  display: block;
+  border: 0;
+  border-radius: 0;
+  background: var(--reader-background);
+  box-shadow: none;
+}
+
+.immersive-reading .library-panel,
+.immersive-reading .mixer-panel,
+.immersive-reading .reader-header {
+  display: none;
+}
+
+.immersive-reading .reader-panel {
+  width: min(100%, 980px);
+  height: 100svh;
+  margin: 0 auto;
+  display: block;
+  overflow: visible;
+}
+
+.immersive-reading .scripture-scroll {
+  height: 100svh;
+  padding-top: 0;
+  padding-bottom: 112px;
+}
+
+.immersive-reading .playback-dock {
+  position: fixed;
+  z-index: 90;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  width: auto;
+  padding: 8px;
+  display: block;
+  border: 1px solid color-mix(in srgb, var(--gold) 24%, var(--line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dock-background) 88%, transparent);
+  box-shadow: 0 16px 42px rgba(22, 38, 31, 0.18);
+  backdrop-filter: blur(18px) saturate(1.2);
+}
+
+.immersive-reading .simple-playback-choice,
+.immersive-reading .simple-speed-choice,
+.immersive-reading .now-playing {
+  display: none;
+}
+
+.immersive-reading .playback-main {
+  gap: 7px;
+}
+
+.immersive-reading .stop-button {
+  width: 34px;
+  height: 34px;
+}
+
+.immersive-reading .play-button {
+  width: 48px;
+  height: 48px;
+}
+
 .altar-layout {
   height: calc(100vh - 136px);
   min-height: 640px;
@@ -1499,6 +1568,9 @@ textarea:focus-visible {
 }
 
 .recitation-altar-strip {
+  position: sticky;
+  z-index: 12;
+  top: 0;
   margin: 14px 0 3px;
   padding: 8px 10px;
   display: grid;
@@ -1507,7 +1579,28 @@ textarea:focus-visible {
   align-items: center;
   border: 1px solid var(--line);
   border-radius: 13px;
-  background: color-mix(in srgb, var(--panel-background) 46%, transparent);
+  background: color-mix(in srgb, var(--reader-background) 88%, transparent);
+  box-shadow: 0 10px 28px rgba(22, 43, 34, 0.06);
+  backdrop-filter: blur(16px) saturate(1.12);
+}
+
+.immersive-reading .recitation-altar-strip {
+  margin: 0;
+  border-width: 0 1px 1px;
+  border-radius: 0 0 15px 15px;
+}
+
+.immersive-reading .recitation-altar-strip > button {
+  display: none;
+}
+
+.scripture-scroll-content {
+  min-width: 0;
+  will-change: auto;
+}
+
+.auto-scrolling .scripture-scroll-content {
+  will-change: transform;
 }
 
 .reader-sacred-image {
@@ -1994,6 +2087,10 @@ textarea:focus-visible {
   color: var(--jade);
   background: var(--reader-background);
   box-shadow: 0 3px 10px rgba(43, 53, 46, 0.07);
+}
+
+.reader-sutra-tabs {
+  display: none;
 }
 
 .reader-actions {
@@ -7162,6 +7259,50 @@ input:checked + .switch::after {
     font-size: 21px;
   }
 
+  .reader-sutra-tabs {
+    width: 100%;
+    margin-top: 12px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .reader-sutra-tabs button {
+    min-width: 0;
+    padding: 9px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    color: var(--muted);
+    background: color-mix(in srgb, var(--panel-background) 58%, transparent);
+    text-align: left;
+  }
+
+  .reader-sutra-tabs button.active {
+    border-color: color-mix(in srgb, var(--jade) 24%, var(--line));
+    color: var(--jade);
+    background: var(--reader-background);
+    box-shadow: 0 6px 16px rgba(30, 55, 45, 0.07);
+  }
+
+  .reader-sutra-tabs strong {
+    overflow: hidden;
+    font-family: "Songti SC", "STSong", serif;
+    font-size: 10px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .reader-sutra-tabs small {
+    overflow: hidden;
+    font-size: 7px;
+    opacity: 0.7;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .reader-actions {
     width: 100%;
     flex-wrap: wrap;
@@ -7350,6 +7491,14 @@ input:checked + .switch::after {
 
   .reader-offering-mini {
     display: none;
+  }
+
+  .immersive-reading .reader-offering-mini {
+    display: flex;
+  }
+
+  .immersive-reading .recitation-altar-strip {
+    grid-template-columns: 50px minmax(0, 1fr) auto;
   }
 }
 
